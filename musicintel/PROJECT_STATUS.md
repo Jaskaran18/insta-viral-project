@@ -16,7 +16,7 @@ Next milestone: **live credential verification → real test publish → enable 
 | Module | Status | Notes |
 |---|---|---|
 | Phase 1: foundation (config, JSON logs, DB, job queue, dashboard) | ✅ tested | SQLite/WAL; PostgreSQL via `DATABASE_URL` |
-| A: Trend Discovery Bot / Viral Reel Discovery Agent (Apify) | ✅ tested with mocks | batching ≤5, dedupe, snapshots, growth, outperformance, trends, daily report, top-50 dashboard |
+| A: Trend Discovery Bot / Viral Reel Discovery Agent (Apify) | ✅ **verified LIVE 2026-12-19** | batching ≤5, dedupe, snapshots, growth, outperformance, trends, daily report, top-50 dashboard |
 | Competitor Intelligence (3 permanent reference profiles) | ✅ tested | Apify collector **unverified live**; manual JSON import works |
 | Audience Intelligence + scoring | ✅ tested | content-interest clusters only, no demographics |
 | Content Recommendation Engine (7 required fields + edit variant) | ✅ tested | rule-based; Claude refines via the Caption Bot |
@@ -37,7 +37,19 @@ Next milestone: **live credential verification → real test publish → enable 
 | ├ Pre-live verification gate | ✅ tested | credentials, token expiry, permissions, account, quota, media access, real test publish |
 | └ Daily publishing + analytics report | ✅ tested | `reports/autopilot_report_DATE.md/.json` |
 
-Tests: `python -m pytest` → **68 passed** (2026-12-19, Linux, Python 3.13, FFmpeg present):
+**Live Apify verification (2026-12-19):** token OK (Free plan, $5/month credits). One live Reel Trend Finder run
+(`punjabisongs`, `sadsongs`, 10 Reels/tag, 5 top) succeeded: 1 digest + 5 reel rows, and every expected field was present.
+It ran through the real code path into the DB and report (≈ $0.25). The live data led to two fixes:
+- tiny accounts dominated the ranking (9 followers / 9k views = 1021×): the score now uses `max(followers, 1000)`,
+  while the true ratio is still stored and shown;
+- the actor's `"no caption hook"` label is no longer treated as a hook.
+The Free plan caps runs at 2 hashtags / 10 Reels per tag / 5 top Reels, so all 10 keywords and 6 posts/day of research
+need a paid plan or a rotation of 2 keywords per run.
+
+Meta Graph client now sends the token in the `Authorization` header (never in URLs), so it can be held by the
+session's secrets proxy (`META_ACCESS_TOKEN=proxy-injected`). Token expiry cannot be read in that mode.
+
+Tests: `python -m pytest` → **71 passed** (2026-12-19, Linux, Python 3.13, FFmpeg present):
 the original 53 are unchanged and still pass, plus 15 new autopilot tests.
 
 ## API requirements (to unlock live features)
@@ -63,7 +75,8 @@ the original 53 are unchanged and still pass, plus 15 new autopilot tests.
 * The beat detector is a lightweight spectral-flux onset detector. It is good for cut points, but it is not a full tempo tracker.
 
 ## Blockers (autopilot cannot go live yet)
-1. No Meta credentials (`META_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID`): preflight fails at `credentials`.
+1. Meta user access token not yet saved (the secure-form request was interrupted), and `INSTAGRAM_BUSINESS_ACCOUNT_ID`
+   is unknown. Once the token is saved, `/me/accounts` discovery finds the ID automatically.
 2. No public HTTPS media host (`PUBLIC_MEDIA_BASE_URL`): Instagram cannot fetch videos.
 3. No real test publish yet (needs 1 + 2).
 4. No own/authorised source footage in `downloads/own_profile` yet (run `sync-profile` or import clips).

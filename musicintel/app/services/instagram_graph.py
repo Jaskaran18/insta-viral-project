@@ -54,8 +54,11 @@ class InstagramGraphClient:
             raise GraphNotConfigured("META_ACCESS_TOKEN and INSTAGRAM_BUSINESS_ACCOUNT_ID must be set")
         self.ig_user_id = self.settings.instagram_business_account_id
         self._token = self.settings.meta_access_token
+        # Token goes in the Authorization header (supported by the Graph API): it never appears in
+        # URLs/logs, and a secrets proxy can inject it (META_ACCESS_TOKEN=proxy-injected).
         self._client = httpx.Client(base_url=f"https://graph.facebook.com/{self.settings.graph_api_version}",
-                                    timeout=60.0, transport=transport)
+                                    timeout=60.0, transport=transport,
+                                    headers={"Authorization": f"Bearer {self._token}"})
         self.limiter = limiter or RateLimiter(self.settings.graph_rate_limit_per_hour, 3600)
         self._sleep = sleep
 
@@ -65,7 +68,6 @@ class InstagramGraphClient:
     # -- low level -------------------------------------------------------
     def _call(self, method: str, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         params = dict(params or {})
-        params["access_token"] = self._token
         last: GraphError | None = None
         for attempt in range(4):
             self.limiter.acquire()
@@ -150,8 +152,21 @@ class InstagramGraphClient:
         data = self._call("GET", "/me/permissions")
         return {row.get("permission"): row.get("status") for row in data.get("data", [])}
 
+    @property
+    def token_is_injected(self) -> bool:
+        return self._token in {"proxy-injected", "injected"}
+
     def debug_token(self) -> dict[str, Any]:
+        if self.token_is_injected:  # the real token is not visible to us; validity is checked via /me
+            self.get_me()
+            return {"is_valid": True, "expires_at": None, "_injected": True}
         return self._call("GET", "/debug_token", {"input_token": self._token}).get("data", {})
+
+    def discover_instagram_accounts(self) -> list[dict[str, Any]]:
+        """Pages the token can see and their linked Instagram Professional accounts."""
+        data = self._call("GET", "/me/accounts", {"fields": "name,instagram_business_account{id,username}"})
+        return [{"page": p.get("name"), "ig_user_id": (p.get("instagram_business_account") or {}).get("id"),
+                 "username": (p.get("instagram_business_account") or {}).get("username")} for p in data.get("data", [])]
 
     # -- publishing ------------------------------------------------------
     def publishing_limit(self) -> dict[str, Any]:

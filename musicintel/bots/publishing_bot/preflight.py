@@ -53,6 +53,8 @@ def _auth_checks(client: InstagramGraphClient) -> tuple[list[dict[str, Any]], da
             expires = datetime.fromtimestamp(int(exp), tz=timezone.utc).replace(tzinfo=None)
         soon = expires is not None and expires - utcnow() < timedelta(days=MIN_TOKEN_DAYS)
         detail = "valid" if valid else "token invalid"
+        if info.get("_injected"):
+            detail += " (token held by secrets proxy; expiry not readable — use a long-lived token and renew within 60 days)"
         if expires:
             detail += f", expires {expires:%Y-%m-%d}"
         checks.append(_check("token_valid", valid and not soon,

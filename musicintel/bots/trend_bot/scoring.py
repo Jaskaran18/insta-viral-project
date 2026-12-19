@@ -104,7 +104,9 @@ def viral_potential(*, views: int | None, followers: int | None, likes: int | No
     cfg = _cfg()
     ratio = views_to_followers(views, followers)
     eng = engagement_rate(likes, comments, views)
-    ratio_c = log_saturate(ratio, cfg["ratio_saturation"])
+    floor = cfg.get("min_followers_for_ratio", 0)
+    scoring_ratio = views_to_followers(views, max(followers, floor)) if followers is not None else None
+    ratio_c = log_saturate(scoring_ratio, cfg["ratio_saturation"])
     if outperf is not None:
         # creator-relative outperformance refines the follower ratio
         o = log_saturate(outperf, cfg["ratio_saturation"])
@@ -123,7 +125,7 @@ def viral_potential(*, views: int | None, followers: int | None, likes: int | No
         score = None
     return ScoreResult(score=score, confidence=conf,
                        components={k: (round(v, 3) if v is not None else None) for k, v in comps.items()},
-                       inputs={"views_to_followers": ratio, "engagement_rate": eng, "growth_per_day": growth,
+                       inputs={"views_to_followers": ratio, "scoring_ratio": scoring_ratio, "engagement_rate": eng, "growth_per_day": growth,
                                "outperformance": outperf})
 
 

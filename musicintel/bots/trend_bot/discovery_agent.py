@@ -55,6 +55,9 @@ def explain(reel: Reel, result: scoring.ScoreResult) -> str:
     i = result.inputs
     if i.get("views_to_followers") is not None:
         bits.append(f"{i['views_to_followers']:.1f}x views vs followers")
+        floor = load_json_config("scoring").get("min_followers_for_ratio", 0)
+        if reel.followers_at_capture is not None and reel.followers_at_capture < floor:
+            bits.append(f"small account ({reel.followers_at_capture} followers) — ratio damped in score")
     if i.get("outperformance") is not None and i["outperformance"] >= load_json_config("discovery")["outperformance_multiplier"]:
         bits.append(f"{i['outperformance']:.1f}x the creator's usual views")
     if i.get("growth_per_day") is not None and i["growth_per_day"] > 0:

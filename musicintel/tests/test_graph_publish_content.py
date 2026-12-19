@@ -196,3 +196,17 @@ def test_variant_comparison(session):
     session.flush()
     rec = analytics.compare_variants(session)["recommendation"]
     assert rec["decision"] == "produce_more" and rec["variant"] == "A"
+
+
+def test_token_sent_in_header_not_url(session, settings_override):
+    settings_override(META_ACCESS_TOKEN="proxy-injected", INSTAGRAM_BUSINESS_ACCOUNT_ID="1784")
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(200, json={"id": "1", "name": "me", "data": []})
+    c = InstagramGraphClient(transport=httpx.MockTransport(handler), limiter=RateLimiter(100, 1), sleep=0)
+    info = c.debug_token()
+    assert info["is_valid"] and info["_injected"]
+    assert seen[0].headers["authorization"] == "Bearer proxy-injected"
+    assert "access_token" not in str(seen[0].url)
