@@ -1,0 +1,41 @@
+{
+  "_comment": "Audience segments are content-interest clusters derived from public content. They are NOT demographic claims about any account's followers.",
+  "segments": {
+    "A": {
+      "name": "Punjabi music",
+      "region": "punjabi",
+      "interests": ["Punjabi covers", "Romantic Punjabi songs", "Emotional vocals", "Sufi and classical music", "Trending Punjabi artists"],
+      "keywords": ["punjabi", "punjab", "pendu", "jatt", "sardar", "gurbani", "sufi", "qawwali", "classical", "riyaz", "raag", "alaap", "bhangra", "gidha", "diljit", "sidhu", "moosewala", "karan aujla", "ap dhillon", "shubh", "satinder sartaaj", "babbu maan", "amrinder gill", "punjabisong", "punjabisongs", "punjabimusic", "punjabicover", "punjabiromantic", "sufisong", "sufimusic", "ishq", "yaar", "kudi", "munda", "sohneya", "mahiya", "rabba", "waheguru"],
+      "music_categories": ["punjabi", "romantic", "sufi", "emotional"],
+      "default_format": "Live acoustic cover with lyric overlay",
+      "hashtags": ["#punjabisongs", "#punjabimusic", "#punjabicover", "#sufimusic", "#punjabiromantic", "#singingcover"]
+    },
+    "B": {
+      "name": "Hindi music",
+      "region": "hindi",
+      "interests": ["Bollywood songs", "Romantic edits", "Heartbreak music", "Nostalgic songs", "Viral Hindi audio"],
+      "keywords": ["hindi", "bollywood", "arijit", "atif", "kishore", "lata", "rafi", "90s", "nostalgia", "nostalgic", "heartbreak", "sad", "broken", "dil", "pyaar", "mohabbat", "ishq", "yaad", "bewafa", "romantic", "lofi", "slowed", "reverb", "hindisong", "hindisongs", "bollywoodsongs", "sadsong", "sadsongs", "lyrics", "oldsongs", "retro"],
+      "music_categories": ["hindi", "romantic", "heartbreak", "nostalgic"],
+      "default_format": "Cinematic lyric edit with highlighted words",
+      "hashtags": ["#hindisongs", "#bollywoodsongs", "#heartbreak", "#sadsongs", "#90ssongs", "#lyricsvideo"]
+    },
+    "C": {
+      "name": "Haryanvi and regional entertainment",
+      "region": "haryanvi",
+      "interests": ["Haryanvi music", "Beatboxing", "Singing collaborations", "Comedy and entertainment", "Regional viral trends"],
+      "keywords": ["haryanvi", "haryana", "desi", "beatbox", "beatboxing", "collab", "duet", "jugalbandi", "comedy", "funny", "masti", "regional", "rajasthani", "bhojpuri", "himachali", "pahadi", "haryanvisong", "haryanvimusic", "dhakad", "chhora", "chhori", "sapna", "masoom sharma", "beatboxer", "remix", "mashup"],
+      "music_categories": ["haryanvi", "beatbox", "collab", "comedy"],
+      "default_format": "Duet / collab split-screen or beatbox reaction",
+      "hashtags": ["#haryanvisong", "#haryanvi", "#beatbox", "#desibeatbox", "#singingcollab", "#desicomedy"]
+    },
+    "D": {
+      "name": "Music discovery",
+      "region": "pan_indian",
+      "interests": ["Emerging singers", "Underrated songs", "Cover performances", "Viral music creators", "New music releases"],
+      "keywords": ["cover", "covers", "singing", "singer", "unplugged", "acoustic", "guitar", "piano", "talent", "underrated", "newsong", "newmusic", "release", "original", "originalsong", "emerging", "independent", "indie", "musician", "vocals", "voice", "independentartist", "singingcover", "coversong", "newrelease", "outnow"],
+      "music_categories": ["cover", "original", "discovery"],
+      "default_format": "Face-to-camera cover with 'underrated song' hook",
+      "hashtags": ["#singingcover", "#coversong", "#underratedsongs", "#newmusic", "#indianmusic", "#independentartist"]
+    }
+  }
+}

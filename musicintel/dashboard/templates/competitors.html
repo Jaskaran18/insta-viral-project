@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Competitor intelligence <span class="muted">public, observed data only</span></h1>
+<div class="note small">No assumption is made that any account uses bots. Empty values mean “not yet collected”, not zero. Audience segments below are content-interest clusters, not follower demographics.</div>
+<div class="row" style="margin-bottom:12px">
+  <button onclick="runJob('competitors.refresh')">Refresh via Apify</button>
+  <input id="newcomp" placeholder="add competitor username" style="max-width:260px">
+  <button class="secondary" onclick="act('POST','/api/competitors',{username:document.getElementById('newcomp').value})">Add</button>
+</div>
+<div style="overflow-x:auto">
+<table>
+<tr><th>Metric</th>{% for c in rows %}<th>@{{ c.username }} {% if c.is_reference %}<span class="tag">reference · permanent</span>{% endif %}</th>{% endfor %}</tr>
+<tr><td>Profile</td>{% for c in rows %}<td class="small"><a href="{{ c.profile_url }}" target="_blank" rel="noopener">{{ c.full_name or 'open profile' }}</a><div class="muted wrap">{{ c.biography or 'bio not collected' }}</div></td>{% endfor %}</tr>
+<tr><td>Followers (public)</td>{% for c in rows %}<td class="num">{{ c.followers|fmt }}{% if c.follower_growth is not none %} <span class="muted">({{ c.follower_growth|fmt('pct') }})</span>{% endif %}</td>{% endfor %}</tr>
+<tr><td>Posts</td>{% for c in rows %}<td class="num">{{ c.posts_count|fmt }}</td>{% endfor %}</tr>
+<tr><td>Reels observed</td>{% for c in rows %}<td class="num">{{ c.reels_observed }}</td>{% endfor %}</tr>
+<tr><td>Posting frequency</td>{% for c in rows %}<td class="small">{{ c.posting.posts_per_week|fmt }} / week<div class="muted">median gap {{ c.posting.median_gap_days|fmt }} d</div></td>{% endfor %}</tr>
+<tr><td>Video formats</td>{% for c in rows %}<td class="small">{% for f, n in c.formats %}<span class="tag">{{ f }} {{ n }}</span>{% endfor %}</td>{% endfor %}</tr>
+<tr><td>Caption patterns</td>{% for c in rows %}<td class="small">{% if c.captions.count %}avg {{ c.captions.avg_length }} chars · emoji {{ c.captions.emoji_share|fmt('pct') }} · CTA {{ c.captions.cta_share|fmt('pct') }} · questions {{ c.captions.question_share|fmt('pct') }} · {{ c.captions.hashtags_per_caption }} tags/caption{% for l, n in c.captions.recurring_lines %}<div class="muted">“{{ l }}” ×{{ n }}</div>{% endfor %}{% else %}<span class="muted">n/a</span>{% endif %}</td>{% endfor %}</tr>
+<tr><td>Top hashtags</td>{% for c in rows %}<td class="small">{% for h, n in c.top_hashtags[:10] %}<span class="tag">#{{ h }} {{ n }}</span>{% endfor %}</td>{% endfor %}</tr>
+<tr><td>Audio / music</td>{% for c in rows %}<td class="small">{% for a, n in c.top_audio[:5] %}<div>{{ a }} ×{{ n }}</div>{% endfor %}<div class="muted">original audio share {{ c.original_audio_share|fmt('pct') }}</div><div>{% for s, n in c.segments.items() %}<span class="tag">seg {{ s }} · {{ n }}</span>{% endfor %}</div></td>{% endfor %}</tr>
+<tr><td>Median views</td>{% for c in rows %}<td class="num">{{ c.median_views|fmt }}</td>{% endfor %}</tr>
+<tr><td>Median engagement / views</td>{% for c in rows %}<td class="num">{{ c.median_engagement_rate|fmt('pct') }}</td>{% endfor %}</tr>
+<tr><td>Median views / followers</td>{% for c in rows %}<td class="num">{{ c.median_views_to_followers|fmt }}</td>{% endfor %}</tr>
+<tr><td>Collaborations</td>{% for c in rows %}<td class="small">{% for u, n in c.collaborations[:6] %}<span class="tag">@{{ u }} {{ n }}</span>{% endfor %}{% if c.cross_competitor_mentions %}<div>cross-mentions: {{ c.cross_competitor_mentions|join(', ') }}</div>{% endif %}</td>{% endfor %}</tr>
+<tr><td>Data coverage</td>{% for c in rows %}<td class="small muted">profile: {{ 'yes' if c.data_coverage.has_profile else 'no' }} · reels w/ views {{ c.data_coverage.reels_with_views }} · w/ dates {{ c.data_coverage.reels_with_dates }}</td>{% endfor %}</tr>
+</table>
+</div>
+
+<h2>Audience intelligence <span class="muted">common content interests across the reference accounts</span></h2>
+<div class="grid">
+  <div class="card"><h3>Shared hashtags</h3>{% for h, n in audience.common_interests.shared_hashtags %}<span class="tag">#{{ h }} · {{ n }} accts</span>{% else %}<span class="muted">needs data from ≥2 reference accounts</span>{% endfor %}</div>
+  <div class="card"><h3>Shared audio</h3>{% for a, n in audience.common_interests.shared_audio %}<span class="tag">{{ a }} · {{ n }}</span>{% else %}<span class="muted">—</span>{% endfor %}</div>
+  <div class="card"><h3>Shared formats</h3>{% for f, n in audience.common_interests.shared_formats %}<span class="tag">{{ f }} · {{ n }}</span>{% else %}<span class="muted">—</span>{% endfor %}</div>
+  <div class="card"><h3>Shared segments</h3>{% for s, n, name in audience.common_interests.shared_segments %}<span class="tag">{{ s }} {{ name }} · {{ n }}</span>{% else %}<span class="muted">—</span>{% endfor %}</div>
+</div>
+<h2>Audience segments</h2>
+<table><tr><th>Segment</th><th>Interests</th><th class="num">Reels</th><th class="num">Reference reels</th><th class="num">Median V/F</th><th class="num">Median eng.</th></tr>
+{% for s in audience.segments %}<tr><td><b>{{ s.id }}</b> · {{ s.name }}</td><td class="small">{{ s.interests|join(', ') }}</td><td class="num">{{ s.reels }}</td><td class="num">{{ s.reference_reels }}</td><td class="num">{{ s.median_views_to_followers|fmt }}</td><td class="num">{{ s.median_engagement_rate|fmt('pct') }}</td></tr>{% endfor %}
+</table>
+
+<h2>Manual import <span class="muted">(JSON from any compliant source)</span></h2>
+<div class="card">
+  <input id="impuser" placeholder="username (e.g. xerr.jr)" style="max-width:300px;margin-bottom:8px">
+  <textarea id="impjson" rows="5" placeholder='{"profile": {"followersCount": 1234, "biography": "..."}, "posts": [{"url": "https://www.instagram.com/reel/ABC/", "caption": "...", "videoPlayCount": 1000, "likesCount": 50, "commentsCount": 3, "timestamp": "2026-12-01T10:00:00Z"}]}'></textarea>
+  <button style="margin-top:8px" onclick="(()=>{try{const d=JSON.parse(document.getElementById('impjson').value);act('POST','/api/competitors/import',{username:document.getElementById('impuser').value,profile:d.profile||null,posts:d.posts||[]})}catch(e){toast('Invalid JSON')}})()">Import</button>
+</div>
+{% endblock %}

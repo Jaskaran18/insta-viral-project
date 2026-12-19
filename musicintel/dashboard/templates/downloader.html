@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="saveclip">
+  <h1>Media Downloader</h1>
+  <div class="muted">Paste a Reel URL from <b>our own account</b> (fetched via the official Graph API) or an <b>authorised</b> direct media link.</div>
+  <div class="row"><input id="url" placeholder="https://www.instagram.com/reel/..."><select id="cat" style="max-width:160px">{% for c in ['own_profile','punjabi','hindi','romantic','viral'] %}<option>{{ c }}</option>{% endfor %}</select><button onclick="dl([document.getElementById('url').value])">Download</button></div>
+</div>
+<div class="note small">Third-party Instagram pages are never scraped or downloaded: they are saved as research URLs. To download third-party media you must have permission, set <code>ALLOW_THIRD_PARTY_DOWNLOADS=true</code>, and give a direct media URL plus an authorization note (stored with the file). Private/authenticated content is not bypassed.</div>
+
+<h2>Batch import / authorised source</h2>
+<div class="card">
+  <textarea id="batch" rows="4" placeholder="One URL per line"></textarea>
+  <div class="row" style="margin-top:8px"><input id="media" placeholder="(optional) authorised direct media URL"><input id="auth" placeholder="authorization note — who granted rights, how"></div>
+  <div class="row" style="margin-top:8px"><button onclick="dl(lines('batch'))">Import batch</button><button class="secondary" onclick="act('POST','/api/downloads/retry')">Retry failed</button><button class="secondary" onclick="runJob('profile.sync',{download_new:true})">Sync &amp; download own Reels</button></div>
+</div>
+
+<h2>History</h2>
+<table><tr><th>#</th><th>Source</th><th>Type</th><th>Category</th><th>Status</th><th>Progress</th><th>SHA-256</th><th>File</th></tr>
+{% for f in files %}
+<tr {% if f.status in ['pending','downloading'] %}data-downloading{% endif %}>
+  <td>{{ f.id }}</td><td class="small" style="max-width:280px;word-break:break-all">{{ f.source_url }}</td><td class="small">{{ f.source_type }}</td><td>{{ f.category }}</td>
+  <td><span data-status="{{ f.id }}" class="{{ 'pill-ok' if f.status=='completed' else 'pill-bad' if f.status in ['failed','blocked'] else 'pill-warn' }}">{{ f.status }}</span>{% if f.duplicate_of_id %}<div class="small muted">duplicate of #{{ f.duplicate_of_id }}</div>{% endif %}{% if f.error %}<div class="small muted">{{ f.error[:140] }}</div>{% endif %}</td>
+  <td><div class="progress"><div data-progress="{{ f.id }}" style="width:{{ (f.progress or 0) * 100 }}%"></div></div></td>
+  <td class="small">{{ (f.sha256 or '')[:16] }}</td><td class="small">{{ f.path or '' }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="muted">No downloads yet.</td></tr>{% endfor %}
+</table>
+<script>
+async function dl(urls){ urls=urls.filter(Boolean); if(!urls.length){toast('Enter a URL');return;}
+  await act('POST','/api/downloads',{urls, category: document.getElementById('cat').value,
+    media_url: document.getElementById('media').value || null, authorization_note: document.getElementById('auth').value || null}); }
+</script>
+{% endblock %}

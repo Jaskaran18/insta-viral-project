@@ -1,0 +1,21 @@
+{
+  "_comment": "Weights are normalised at runtime, so they need not sum to 1. Components with no data are dropped and the remaining weights are re-normalised (we never treat missing data as zero or as good).",
+  "viral_potential": {
+    "views_to_followers": 0.35,
+    "growth": 0.15,
+    "engagement": 0.20,
+    "relevance": 0.20,
+    "reference_similarity": 0.10
+  },
+  "audience_opportunity": {
+    "genre_relevance": 0.25,
+    "content_similarity": 0.20,
+    "engagement": 0.15,
+    "view_performance": 0.20,
+    "regional_relevance": 0.10,
+    "artist_promotion": 0.10
+  },
+  "ratio_saturation": 30.0,
+  "engagement_saturation": 0.10,
+  "growth_saturation": 1.0
+}

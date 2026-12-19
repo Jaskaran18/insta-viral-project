@@ -1,0 +1,9 @@
+{
+  "_comment": "Actor used to refresh competitor profiles/posts. Default: Apify's general Instagram scraper. Field names below follow that actor's public input schema at time of writing; verify in the Apify console before the first paid run and adjust here (no code change needed). Manual JSON import via the dashboard/API works without Apify.",
+  "actor_id": "apify~instagram-scraper",
+  "url_field": "directUrls",
+  "inputs": {
+    "details": {"resultsType": "details", "resultsLimit": 1},
+    "posts": {"resultsType": "posts", "resultsLimit": 30}
+  }
+}

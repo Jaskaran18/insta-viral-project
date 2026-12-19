@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Latest daily trend report</h1>
+{% if path %}<div class="muted small">{{ path }}</div>{% endif %}
+<pre>{{ text }}</pre>
+{% endblock %}

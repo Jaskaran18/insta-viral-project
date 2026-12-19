@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Studio &amp; approvals</h1>
+
+<h2>1 · Caption drafts <span class="muted">({{ 'Claude' if settings.claude_enabled else 'templates — set ANTHROPIC_API_KEY for Claude' }})</span></h2>
+<div class="card row">
+  <select id="lang" style="max-width:140px"><option>punjabi</option><option>hindi</option><option>haryanvi</option></select>
+  <select id="mood" style="max-width:150px">{% for m in ['romantic','heartbreak','nostalgic','attitude','devotional','comedy'] %}<option>{{ m }}</option>{% endfor %}</select>
+  <input id="song" placeholder="song title (optional)">
+  <button onclick="act('POST','/api/content/generate',{language:val('lang'),mood:val('mood'),song_title:val('song')||null})">Generate</button>
+</div>
+<table style="margin-top:8px"><tr><th>#</th><th>Lang</th><th>Hooks</th><th>Caption</th><th>Hashtags</th><th>Source</th></tr>
+{% for d in drafts %}<tr><td>{{ d.id }}</td><td>{{ d.language }}</td><td class="small">{% for h in d.hooks %}<div>• {{ h }}</div>{% endfor %}</td><td class="small wrap">{{ d.caption }}</td><td class="small">{{ d.hashtags|join(' ') }}</td><td>{{ d.source }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No drafts.</td></tr>{% endfor %}</table>
+
+<h2>2 · Render edits (A emotional · B Punjabi attitude · C viral)</h2>
+<div class="card">
+  <div class="row"><select id="src">{% for s in sources %}<option value="{{ s.path }}">#{{ s.id }} {{ s.category }} · {{ s.path }}</option>{% else %}<option value="">no downloaded media yet</option>{% endfor %}</select>
+  <input id="draft" placeholder="draft id (optional)" style="max-width:150px"></div>
+  <div class="row" style="margin-top:8px"><input id="audio" placeholder="authorised audio file path (optional)"><input id="images" placeholder="image paths, space separated (optional)"></div>
+  <textarea id="lyrics" rows="3" style="margin-top:8px" placeholder="Lyrics — one line per row (animated with highlighted words)"></textarea>
+  <button style="margin-top:8px" onclick="act('POST','/api/edits',{input_path:val('src'),draft_id:val('draft')?Number(val('draft')):null,audio_path:val('audio')||null,image_paths:lines('images'),lyrics:document.getElementById('lyrics').value.split('\n').filter(Boolean),variants:['A','B','C']})">Render A/B/C</button>
+</div>
+<table style="margin-top:8px"><tr><th>#</th><th>Variant</th><th>Status</th><th>Output</th><th>Duration</th><th>Draft</th><th></th></tr>
+{% for e in edits %}<tr><td>{{ e.id }}</td><td>{{ e.variant }}</td><td>{{ e.status }}{% if e.error %}<div class="small muted">{{ e.error[:160] }}</div>{% endif %}</td><td class="small">{{ e.output_path or '' }}</td><td>{{ e.duration_sec|fmt }}</td><td>{{ e.draft_id or '' }}</td>
+<td>{% if e.status=='completed' %}<input id="pub{{ e.id }}" placeholder="public video URL (or set PUBLIC_MEDIA_BASE_URL)"><button class="secondary" onclick="act('POST','/api/publish',{edited_video_id:{{ e.id }},video_public_url:val('pub{{ e.id }}')||null,draft_id:{{ e.draft_id or 'null' }}})">Queue for approval</button>{% endif %}</td></tr>{% else %}<tr><td colspan="7" class="muted">No edits.</td></tr>{% endfor %}</table>
+
+<h2>3 · Publishing queue <span class="muted">manual approval {{ 'required' if settings.require_manual_approval else 'OFF' }}</span></h2>
+<table><tr><th>#</th><th>Variant</th><th>Status</th><th>Caption</th><th>Scheduled</th><th>IG media id</th><th>Error</th><th></th></tr>
+{% for p in pubs %}<tr><td>{{ p.id }}</td><td>{{ p.variant }}</td><td>{{ p.status }}</td><td class="small wrap">{{ p.caption[:200] }}</td><td class="small">{{ p.scheduled_at or 'asap' }}</td><td class="small">{{ p.ig_media_id or '' }}</td><td class="small">{{ (p.last_error or '')[:120] }}</td>
+<td>{% if p.status=='pending_approval' %}<button onclick="act('POST','/api/publish/{{ p.id }}/approve')">Approve</button> <button class="secondary" onclick="act('POST','/api/publish/{{ p.id }}/reject')">Reject</button>{% endif %}</td></tr>{% else %}<tr><td colspan="8" class="muted">Nothing queued.</td></tr>{% endfor %}</table>
+<script>function val(id){return document.getElementById(id).value.trim();}</script>
+{% endblock %}
