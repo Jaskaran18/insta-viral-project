@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Analytics</h1>
+<div class="grid">
+  <div class="card"><div class="muted">Followers</div><div class="kpi">{{ account.followers|fmt }}</div><div class="small muted">change {{ account.follower_change|fmt }} over {{ account.snapshots }} snapshots</div></div>
+  <div class="card"><div class="muted">Profile views (latest day)</div><div class="kpi">{{ account.profile_views|fmt }}</div></div>
+  <div class="card"><div class="muted">Follower conversion (follows / reach)</div><div class="kpi">{{ account.follower_conversion|fmt('pct') }}</div></div>
+</div>
+{% if account.unavailable %}<div class="note small">Not returned by the Graph API for this account/version: {{ account.unavailable|join(', ') }}</div>{% endif %}
+
+<h2>Editing variants A / B / C</h2>
+<div class="card"><b>Recommendation:</b> {{ variants.recommendation.message }}</div>
+<table style="margin-top:8px"><tr><th>Metric (median)</th>{% for v in 'ABC' %}<th>{{ v }} <span class="muted">n={{ variants.variants[v].samples }}</span></th>{% endfor %}</tr>
+{% for m in ['views','reach','non_follower_reach','ig_reels_avg_watch_time','shares','saved','likes','comments','engagement_per_reach','shares_saves_per_reach'] %}
+<tr><td>{{ m }}</td>{% for v in 'ABC' %}<td class="num">{{ variants.variants[v][m].median|fmt }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+
+<h2>High-performing own posts</h2>
+<table><tr><th>Post</th><th class="num">Views</th><th class="num">× median</th></tr>
+{% for t in top %}<tr><td class="small"><a href="{{ t.permalink }}" target="_blank" rel="noopener">{{ t.caption or t.permalink }}</a></td><td class="num">{{ t.views|fmt }}</td><td class="num">{{ t.x_median|fmt }}</td></tr>{% else %}<tr><td colspan="3" class="muted">Sync the profile to see data.</td></tr>{% endfor %}</table>
+
+<h2>Benchmark vs reference accounts</h2>
+<table><tr><th>Account</th><th class="num">Reels</th><th class="num">Median V/F</th><th class="num">Median eng./views</th><th class="num">Posts/week</th></tr>
+<tr><td><b>Ours</b></td><td class="num">{{ bench.ours.reels }}</td><td class="num">{{ bench.ours.median_views_to_followers|fmt }}</td><td class="num">{{ bench.ours.median_engagement_rate|fmt('pct') }}</td><td class="num">—</td></tr>
+{% for c in bench.competitors %}<tr><td>@{{ c.username }}</td><td class="num">{{ c.reels_observed }}</td><td class="num">{{ c.median_views_to_followers|fmt }}</td><td class="num">{{ c.median_engagement_rate|fmt('pct') }}</td><td class="num">{{ c.posts_per_week|fmt }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

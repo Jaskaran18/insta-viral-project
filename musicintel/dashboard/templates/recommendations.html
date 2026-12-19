@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Content recommendations <span class="muted">original adaptations for @{{ settings.artist_username }}</span></h1>
+<div class="grid">
+{% for r in recs %}
+<div class="card">
+  <h3>{{ r.title }}</h3>
+  <div class="small muted">Opportunity {{ r.opportunity_score|fmt }} · {{ r.status }}</div>
+  <p class="small"><b>1. Segment:</b> {{ r.segment }} · {{ segments[r.segment].name if r.segment in segments else '' }}<br>
+  <b>2. Reel format:</b> {{ r.reel_format }}<br>
+  <b>3. Hook:</b> {{ r.hook }}<br>
+  <b>4. Caption:</b> <span class="wrap">{{ r.caption }}</span><br>
+  <b>5. Hashtags:</b> {% for h in r.hashtags %}<span class="tag">{{ h }}</span>{% endfor %}<br>
+  <b>6. Music category:</b> {{ r.music_category }}<br>
+  <b>7. Artist connection:</b> {{ r.artist_connection }}<br>
+  <b>Editing variant:</b> {{ r.editing_variant }}</p>
+  <button onclick="act('POST','/api/content/generate',{recommendation_id: {{ r.id }} })">Generate caption draft</button>
+</div>
+{% else %}<p class="muted">No recommendations yet — they are created automatically after each discovery run.</p>{% endfor %}
+</div>
+{% endblock %}

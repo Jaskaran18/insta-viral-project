@@ -1,0 +1,12 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+.pytest_cache/
+downloads/*/*
+!downloads/*/.gitkeep
+reports/*
+!reports/.gitkeep
+*.part.mp4
+.venv/

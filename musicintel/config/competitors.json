@@ -1,0 +1,8 @@
+{
+  "_comment": "Permanent reference/competitor profiles. Seeded into the database on every start (idempotent). Metrics are NEVER hard-coded here: they are filled only from observed public data (Apify results or manual entry). No assumption is made that these accounts use bots.",
+  "competitors": [
+    {"username": "manlaganjot_kaurr", "url": "https://www.instagram.com/manlaganjot_kaurr/", "is_reference": true, "notes": "Reference account #1"},
+    {"username": "aryan.bawaaa", "url": "https://www.instagram.com/aryan.bawaaa/", "is_reference": true, "notes": "Reference account #2"},
+    {"username": "xerr.jr", "url": "https://www.instagram.com/xerr.jr/", "is_reference": true, "notes": "Reference account #3"}
+  ]
+}

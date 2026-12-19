@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Overview</h1>
+<div class="grid">
+  <div class="card"><div class="muted">Reels in research DB</div><div class="kpi">{{ counts.reels }}</div></div>
+  <div class="card"><div class="muted">Promising discoveries</div><div class="kpi">{{ counts.promising }}</div></div>
+  <div class="card"><div class="muted">Emerging trends</div><div class="kpi">{{ counts.trends }}</div></div>
+  <div class="card"><div class="muted">Open recommendations</div><div class="kpi">{{ counts.recommendations }}</div></div>
+  <div class="card"><div class="muted">Completed downloads</div><div class="kpi">{{ counts.downloads }}</div></div>
+  <div class="card"><div class="muted">Awaiting approval</div><div class="kpi">{{ counts.pending_approval }}</div></div>
+</div>
+
+<h2>Integrations</h2>
+<div class="grid">
+  {% for name, ok, hint in [("Apify (Reel Trend Finder)", settings.apify_enabled, "APIFY_TOKEN"), ("Instagram Graph API", settings.graph_enabled, "META_ACCESS_TOKEN + INSTAGRAM_BUSINESS_ACCOUNT_ID"), ("Claude", settings.claude_enabled, "ANTHROPIC_API_KEY")] %}
+  <div class="card"><h3>{{ name }}</h3>
+    {% if ok %}<span class="pill-ok">● configured</span>{% else %}<span class="pill-warn">● not configured</span> <span class="muted small">set {{ hint }} in .env</span>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="card"><h3>Safety</h3>
+    Manual approval: <b class="{{ 'pill-ok' if settings.require_manual_approval else 'pill-bad' }}">{{ 'ON' if settings.require_manual_approval else 'OFF' }}</b><br>
+    Third-party downloads: <b>{{ 'allowed with authorization note' if settings.allow_third_party_downloads else 'blocked' }}</b>
+  </div>
+</div>
+
+<h2>Actions</h2>
+<div class="row">
+  <button onclick="runJob('discovery.run')">Run viral discovery</button>
+  <button class="secondary" onclick="runJob('competitors.refresh')">Refresh competitors</button>
+  <button class="secondary" onclick="runJob('profile.sync')">Sync own profile</button>
+  <button class="secondary" onclick="runJob('publish.due')">Publish due (approved only)</button>
+  <a class="btn" href="/reports/latest">Latest daily report</a>
+</div>
+
+{% if last_run %}
+<h2>Last discovery run</h2>
+<div class="card">#{{ last_run.id }} · <b>{{ last_run.status }}</b> · {{ last_run.started_at }} · received {{ last_run.items_received }} · new {{ last_run.new_reels }} · seen before {{ last_run.duplicates }} · promising {{ last_run.promising }}
+{% if last_run.error %}<div class="note wrap small">{{ last_run.error }}</div>{% endif %}</div>
+{% endif %}
+
+<h2>Recent jobs</h2>
+<table><tr><th>#</th><th>Type</th><th>Status</th><th>Attempts</th><th>Created</th><th>Error</th></tr>
+{% for j in jobs %}<tr><td>{{ j.id }}</td><td>{{ j.type }}</td><td>{{ j.status }}</td><td>{{ j.attempts }}</td><td class="small">{{ j.created_at }}</td><td class="small">{{ (j.last_error or '')[:160] }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No jobs yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Target keywords for the Viral Reel Discovery Agent. The Apify actor accepts 1-5 hashtags/keyword phrases per run, so these are sent in batches of <=5. 'query' is what is sent; 'category' and 'segment' are how results are labelled.",
+  "max_queries_per_run": 5,
+  "niche": "Hindi and Punjabi music discovery page promoting an independent Punjabi/Hindi singer",
+  "targets": [
+    {"keyword": "Hindi music", "query": "hindisongs", "category": "hindi", "segment": "B"},
+    {"keyword": "Punjabi songs", "query": "punjabisongs", "category": "punjabi", "segment": "A"},
+    {"keyword": "Punjabi romantic songs", "query": "punjabiromanticsongs", "category": "romantic", "segment": "A"},
+    {"keyword": "Hindi heartbreak songs", "query": "sadsongs", "category": "heartbreak", "segment": "B"},
+    {"keyword": "Punjabi singing", "query": "punjabicover", "category": "punjabi", "segment": "A"},
+    {"keyword": "Bollywood edits", "query": "bollywoodedits", "category": "viral", "segment": "B"},
+    {"keyword": "Haryanvi music", "query": "haryanvisong", "category": "haryanvi", "segment": "C"},
+    {"keyword": "Indian music creators", "query": "indianmusic", "category": "discovery", "segment": "D"},
+    {"keyword": "Viral lyric videos", "query": "lyricsvideo", "category": "viral", "segment": "B"},
+    {"keyword": "Music covers", "query": "singingcover", "category": "cover", "segment": "D"}
+  ],
+  "promising_threshold": 55,
+  "outperformance_multiplier": 2.0,
+  "emerging_trend_min_creators": 2
+}
