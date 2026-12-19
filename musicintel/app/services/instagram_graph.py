@@ -142,6 +142,17 @@ class InstagramGraphClient:
         return self._insights(f"/{self.ig_user_id}/insights", metrics or ACCOUNT_INSIGHT_METRICS,
                               {"period": "day", "metric_type": "total_value"})
 
+    # -- auth / permissions (preflight & monitoring) -----------------------
+    def get_me(self) -> dict[str, Any]:
+        return self._call("GET", "/me", {"fields": "id,name"})
+
+    def get_permissions(self) -> dict[str, str]:
+        data = self._call("GET", "/me/permissions")
+        return {row.get("permission"): row.get("status") for row in data.get("data", [])}
+
+    def debug_token(self) -> dict[str, Any]:
+        return self._call("GET", "/debug_token", {"input_token": self._token}).get("data", {})
+
     # -- publishing ------------------------------------------------------
     def publishing_limit(self) -> dict[str, Any]:
         return self._call("GET", f"/{self.ig_user_id}/content_publishing_limit", {"fields": "config,quota_usage"})

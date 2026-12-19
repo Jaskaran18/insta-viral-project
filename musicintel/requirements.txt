@@ -10,6 +10,7 @@ apscheduler>=3.10,<4
 anthropic>=0.70
 opencv-python-headless>=4.9
 numpy>=1.26
+tzdata>=2024.1          # time zones on Windows (zoneinfo)
 # tests
 pytest>=8
 # PostgreSQL (optional): psycopg[binary]>=3.1  then DATABASE_URL=postgresql+psycopg://user:pass@host/db

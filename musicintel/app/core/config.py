@@ -104,6 +104,22 @@ class Settings(BaseModel):
     allow_third_party_downloads: bool = False
     public_media_base_url: str | None = None  # e.g. https://media.example.com (serves downloads/approved)
 
+    # Autonomous publishing (autopilot). Off by default; also requires a passed preflight.
+    autonomous_mode: bool = False
+    autonomous_daily_reels: int = 6
+    autonomous_slots: list[str] = ["09:30", "12:30", "15:00", "18:00", "20:30", "22:30"]
+    autonomous_timezone: str = "Asia/Kolkata"
+    autonomous_prepare_lead_minutes: int = 120
+    autonomous_max_duration: float = 30.0
+    autonomous_source_reuse_days: int = 14
+    autonomous_caption_reuse_days: int = 30
+    autonomous_max_consecutive_failures: int = 3
+    autonomous_tick_seconds: int = 300
+    autonomous_report_time: str = "23:45"
+    autonomous_emergency_stop: bool = False
+    preflight_max_age_hours: int = 24
+    auth_check_interval_minutes: int = 60
+
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
@@ -155,7 +171,22 @@ def load_settings() -> Settings:
         "require_manual_approval": _env_bool("REQUIRE_MANUAL_APPROVAL", True),
         "allow_third_party_downloads": _env_bool("ALLOW_THIRD_PARTY_DOWNLOADS", False),
         "public_media_base_url": (env.get("PUBLIC_MEDIA_BASE_URL") or "").rstrip("/") or None,
+        "autonomous_mode": _env_bool("AUTONOMOUS_MODE", False),
+        "autonomous_daily_reels": _env_int("AUTONOMOUS_DAILY_REELS", 6),
+        "autonomous_timezone": env.get("AUTONOMOUS_TIMEZONE", "Asia/Kolkata"),
+        "autonomous_prepare_lead_minutes": _env_int("AUTONOMOUS_PREPARE_LEAD_MINUTES", 120),
+        "autonomous_max_duration": _env_float("AUTONOMOUS_MAX_DURATION", 30.0),
+        "autonomous_source_reuse_days": _env_int("AUTONOMOUS_SOURCE_REUSE_DAYS", 14),
+        "autonomous_caption_reuse_days": _env_int("AUTONOMOUS_CAPTION_REUSE_DAYS", 30),
+        "autonomous_max_consecutive_failures": _env_int("AUTONOMOUS_MAX_CONSECUTIVE_FAILURES", 3),
+        "autonomous_tick_seconds": _env_int("AUTONOMOUS_TICK_SECONDS", 300),
+        "autonomous_report_time": env.get("AUTONOMOUS_REPORT_TIME", "23:45"),
+        "autonomous_emergency_stop": _env_bool("AUTONOMOUS_EMERGENCY_STOP", False),
+        "preflight_max_age_hours": _env_int("PREFLIGHT_MAX_AGE_HOURS", 24),
+        "auth_check_interval_minutes": _env_int("AUTH_CHECK_INTERVAL_MINUTES", 60),
     }
+    if env.get("AUTONOMOUS_SLOTS"):
+        data["autonomous_slots"] = [x.strip() for x in env["AUTONOMOUS_SLOTS"].split(",") if x.strip()]
     if env.get("DATABASE_URL"):
         data["database_url"] = env["DATABASE_URL"]
     if env.get("DOWNLOADS_DIR"):

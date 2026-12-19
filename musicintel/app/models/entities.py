@@ -317,3 +317,45 @@ class PublishJob(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+# --------------------------------------------------------------------------
+# Autonomous publishing (autopilot)
+# --------------------------------------------------------------------------
+class SystemFlag(Base):
+    """Key/value runtime flags (e.g. emergency stop) that survive restarts."""
+    __tablename__ = "system_flags"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class PreflightRun(Base):
+    __tablename__ = "preflight_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), default="full")  # full|auth
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AutopilotSlot(Base):
+    __tablename__ = "autopilot_slots"
+    __table_args__ = (UniqueConstraint("local_date", "slot_index", name="uq_autopilot_day_slot"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    local_date: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD in AUTONOMOUS_TIMEZONE
+    slot_index: Mapped[int] = mapped_column(Integer)
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime, index=True)  # UTC
+    status: Mapped[str] = mapped_column(String(16), default="planned", index=True)
+    # planned|preparing|scheduled|published|failed|skipped|missed
+    recommendation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    draft_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_media_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    edited_video_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    publish_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    variant: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    segment: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

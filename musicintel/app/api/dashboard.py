@@ -112,3 +112,10 @@ def latest_report(request: Request):
     p = lr(get_settings().reports_dir)
     text = Path(p).read_text(encoding="utf-8") if p else "No report yet — run discovery first."
     return templates.TemplateResponse(request, "report.html", _ctx(request, "overview", text=text, path=str(p) if p else None))
+
+
+@router.get("/autopilot", response_class=HTMLResponse)
+def autopilot_page(request: Request, db: Session = Depends(get_db)):
+    from bots.publishing_bot.autopilot import status
+    edits = list(db.scalars(select(EditedVideo).where(EditedVideo.status == "completed").order_by(EditedVideo.id.desc()).limit(20)))
+    return templates.TemplateResponse(request, "autopilot.html", _ctx(request, "autopilot", st=status(db), edits=edits))

@@ -9,7 +9,7 @@
 <header class="top">
   <div class="brand">🎵 MusicIntel <span class="muted">for @{{ settings.artist_username }}{% if settings.page_username %} · page @{{ settings.page_username }}{% endif %}</span></div>
   <nav>
-    {% for key, label in [("overview","Overview"),("discoveries","Discoveries"),("competitors","Competitors & Audience"),("recommendations","Recommendations"),("downloader","Downloader"),("studio","Studio & Approvals"),("analytics","Analytics")] %}
+    {% for key, label in [("overview","Overview"),("discoveries","Discoveries"),("competitors","Competitors & Audience"),("recommendations","Recommendations"),("downloader","Downloader"),("studio","Studio & Approvals"),("autopilot","Autopilot"),("analytics","Analytics")] %}
       <a href="/{{ '' if key=='overview' else key }}" class="{{ 'active' if page==key else '' }}">{{ label }}</a>
     {% endfor %}
   </nav>

@@ -10,7 +10,8 @@ Instagram API to the distribution page (**@pb.status18** by default).
 > * Raw views never count as virality on their own. Scores use views relative to followers, the creator's own baseline, engagement relative to views, and growth between snapshots.
 > * Third-party videos are **never downloaded or scraped**. Only their URLs and research metadata are stored.
 > * Downloads come only from our own account (Graph API) or from authorised sources with a stored authorization note.
-> * Nothing is published without manual approval (`REQUIRE_MANUAL_APPROVAL=true`).
+> * Nothing is published without manual approval (`REQUIRE_MANUAL_APPROVAL=true`), unless
+>   `AUTONOMOUS_MODE` is on **and** the pre-live verification has passed (see Autonomous publishing).
 > * Audience segments are content-interest clusters. The system makes no claims about who follows any account.
 > * The bot-traffic research module is experimental, read-only and isolated from production.
 
@@ -78,6 +79,58 @@ How the modules are connected:
 * **Editing → Publishing.** Finished renders are queued for approval automatically.
 * **Analytics.** Compares variants A/B/C and benchmarks our Reels against the reference accounts.
 
+## Autonomous publishing (AUTONOMOUS_MODE)
+
+Six Reels a day (`AUTONOMOUS_DAILY_REELS`) at `AUTONOMOUS_SLOTS` in `AUTONOMOUS_TIMEZONE`, with no
+per-Reel approval. Every 5 minutes the autopilot:
+1. **Monitors authentication**: hourly token, permissions and account check, plus a daily full preflight refresh.
+2. **Plans** today's slots.
+3. **Prepares** each slot `AUTONOMOUS_PREPARE_LEAD_MINUTES` before its time:
+   * selects content (best unused recommendation, rotating segments; otherwise the segment rotation);
+   * generates the caption and hashtags (Claude or templates);
+   * picks own or authorised source footage, and the editing variant from analytics (about 20% exploration);
+   * renders the video and creates a publish job scheduled for the slot time, auto-approved by `autopilot`.
+4. **Publishes** the slot's job when it is due, after checking the quota (`content_publishing_limit`).
+   Transient errors are retried, up to 5 attempts.
+5. Writes `reports/autopilot_report_YYYY-MM-DD.md/.json` at `AUTONOMOUS_REPORT_TIME`. The report covers
+   slots, publish results, quota, auth status, token expiry and variant analytics.
+
+**Duplicate prevention**
+* One publish job per rendered video.
+* The same video file is never published twice (content hash).
+* The same source footage and variant aren't reused within `AUTONOMOUS_SOURCE_REUSE_DAYS`.
+* An identical caption isn't reused within `AUTONOMOUS_CAPTION_REUSE_DAYS`.
+* Each recommendation is used once.
+* A daily cap applies.
+
+If there isn't enough source footage, the slot is skipped with a clear reason; it is never filled with a repeat.
+
+**Emergency shutdown** halts *all* publishing. Any one of these triggers it:
+* `AUTONOMOUS_EMERGENCY_STOP=true`;
+* a file named `STOP_PUBLISHING` in `musicintel/`;
+* the dashboard **EMERGENCY STOP** button;
+* `python main.py autopilot stop`;
+* `AUTONOMOUS_MAX_CONSECUTIVE_FAILURES` (default 3) failed slots in a row, which trips it automatically.
+
+**Pre-live verification**: the gate stays closed until `python main.py preflight` passes all of:
+* credentials;
+* token valid with more than 3 days left;
+* permissions granted;
+* the account is `PAGE_USERNAME`;
+* quota left;
+* the probe video is reachable at `PUBLIC_MEDIA_BASE_URL`;
+* **one successful real test publish** (`python main.py test-publish <edited_video_id> --confirm`, or the
+  Autopilot page). Instagram has no sandbox, so the test publish is a real post.
+
+The preflight has to pass again every `PREFLIGHT_MAX_AGE_HOURS`; the autopilot re-runs it automatically.
+
+```bash
+python main.py preflight                       # verify
+python main.py test-publish 12 --confirm       # one real post
+AUTONOMOUS_MODE=true python main.py serve      # scheduler + worker run the autopilot
+python main.py autopilot status|tick|report|stop|resume
+```
+
 ## Viral Potential Score
 
 `config/scoring.json` sets the weights: views/followers 0.35 (log-scaled, blended with
@@ -137,7 +190,7 @@ regional relevance, artist-promotion opportunity.
 ## Testing
 
 ```bash
-python -m pytest            # 53 tests; the editing tests need ffmpeg (skipped if missing)
+python -m pytest            # 68 tests; the editing tests need ffmpeg (skipped if missing)
 ```
 All external APIs are tested with mocked transports. **No live Apify, Meta or Anthropic call has been
 made yet.** Live verification is the first step once credentials exist (see PROJECT_STATUS.md).
