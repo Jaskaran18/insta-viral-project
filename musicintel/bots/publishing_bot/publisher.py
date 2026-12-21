@@ -134,7 +134,12 @@ def due_jobs(session: Session) -> list[PublishJob]:
 
 @register("publish.due")
 def _job_publish_due(session: Session, payload: dict[str, Any]) -> dict:
+    from bots.publishing_bot import safety
+    if safety.is_stopped(session):  # emergency stop halts all publishing
+        return {"published": 0, "stopped": safety.emergency_status(session)["reasons"]}
     jobs = due_jobs(session)
+    if any(j.approved_by == "autopilot" for j in jobs) and not safety.autopilot_gate(session)["ready"]:
+        jobs = [j for j in jobs if j.approved_by != "autopilot"]  # autopilot jobs wait until the gate reopens
     if not jobs:
         return {"published": 0}
     client = InstagramGraphClient()

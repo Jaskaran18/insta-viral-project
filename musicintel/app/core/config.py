@@ -72,6 +72,9 @@ class Settings(BaseModel):
     meta_access_token: str | None = None
     instagram_business_account_id: str | None = None
     graph_api_version: str = "v21.0"
+    # "facebook" = Instagram API with Facebook Login (graph.facebook.com, token "EAA…", Page link needed)
+    # "instagram" = Instagram API with Instagram Login (graph.instagram.com, token "IG…", no Page needed)
+    meta_login_type: str = "facebook"
     graph_rate_limit_per_hour: int = 180
 
     # Claude
@@ -104,6 +107,22 @@ class Settings(BaseModel):
     allow_third_party_downloads: bool = False
     public_media_base_url: str | None = None  # e.g. https://media.example.com (serves downloads/approved)
 
+    # Autonomous publishing (autopilot). Off by default; also requires a passed preflight.
+    autonomous_mode: bool = False
+    autonomous_daily_reels: int = 6
+    autonomous_slots: list[str] = ["09:30", "12:30", "15:00", "18:00", "20:30", "22:30"]
+    autonomous_timezone: str = "Asia/Kolkata"
+    autonomous_prepare_lead_minutes: int = 120
+    autonomous_max_duration: float = 30.0
+    autonomous_source_reuse_days: int = 14
+    autonomous_caption_reuse_days: int = 30
+    autonomous_max_consecutive_failures: int = 3
+    autonomous_tick_seconds: int = 300
+    autonomous_report_time: str = "23:45"
+    autonomous_emergency_stop: bool = False
+    preflight_max_age_hours: int = 24
+    auth_check_interval_minutes: int = 60
+
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
@@ -118,7 +137,13 @@ class Settings(BaseModel):
 
     @property
     def graph_enabled(self) -> bool:
+        if self.meta_login_type == "instagram":  # account id resolves from the token ("me")
+            return bool(self.meta_access_token)
         return bool(self.meta_access_token and self.instagram_business_account_id)
+
+    @property
+    def graph_host(self) -> str:
+        return "graph.instagram.com" if self.meta_login_type == "instagram" else "graph.facebook.com"
 
 
 def load_settings() -> Settings:
@@ -133,6 +158,7 @@ def load_settings() -> Settings:
         "meta_access_token": env.get("META_ACCESS_TOKEN") or None,
         "instagram_business_account_id": env.get("INSTAGRAM_BUSINESS_ACCOUNT_ID") or None,
         "graph_api_version": env.get("GRAPH_API_VERSION", "v21.0"),
+        "meta_login_type": (env.get("META_LOGIN_TYPE") or "facebook").strip().lower(),
         "graph_rate_limit_per_hour": _env_int("GRAPH_RATE_LIMIT_PER_HOUR", 180),
         "anthropic_api_key": env.get("ANTHROPIC_API_KEY") or None,
         "claude_model": env.get("CLAUDE_MODEL", "claude-opus-5-5"),
@@ -155,7 +181,22 @@ def load_settings() -> Settings:
         "require_manual_approval": _env_bool("REQUIRE_MANUAL_APPROVAL", True),
         "allow_third_party_downloads": _env_bool("ALLOW_THIRD_PARTY_DOWNLOADS", False),
         "public_media_base_url": (env.get("PUBLIC_MEDIA_BASE_URL") or "").rstrip("/") or None,
+        "autonomous_mode": _env_bool("AUTONOMOUS_MODE", False),
+        "autonomous_daily_reels": _env_int("AUTONOMOUS_DAILY_REELS", 6),
+        "autonomous_timezone": env.get("AUTONOMOUS_TIMEZONE", "Asia/Kolkata"),
+        "autonomous_prepare_lead_minutes": _env_int("AUTONOMOUS_PREPARE_LEAD_MINUTES", 120),
+        "autonomous_max_duration": _env_float("AUTONOMOUS_MAX_DURATION", 30.0),
+        "autonomous_source_reuse_days": _env_int("AUTONOMOUS_SOURCE_REUSE_DAYS", 14),
+        "autonomous_caption_reuse_days": _env_int("AUTONOMOUS_CAPTION_REUSE_DAYS", 30),
+        "autonomous_max_consecutive_failures": _env_int("AUTONOMOUS_MAX_CONSECUTIVE_FAILURES", 3),
+        "autonomous_tick_seconds": _env_int("AUTONOMOUS_TICK_SECONDS", 300),
+        "autonomous_report_time": env.get("AUTONOMOUS_REPORT_TIME", "23:45"),
+        "autonomous_emergency_stop": _env_bool("AUTONOMOUS_EMERGENCY_STOP", False),
+        "preflight_max_age_hours": _env_int("PREFLIGHT_MAX_AGE_HOURS", 24),
+        "auth_check_interval_minutes": _env_int("AUTH_CHECK_INTERVAL_MINUTES", 60),
     }
+    if env.get("AUTONOMOUS_SLOTS"):
+        data["autonomous_slots"] = [x.strip() for x in env["AUTONOMOUS_SLOTS"].split(",") if x.strip()]
     if env.get("DATABASE_URL"):
         data["database_url"] = env["DATABASE_URL"]
     if env.get("DOWNLOADS_DIR"):

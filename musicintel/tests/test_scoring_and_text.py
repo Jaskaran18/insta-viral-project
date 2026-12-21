@@ -61,3 +61,18 @@ def test_hook_and_format_detection():
     assert tu.classify_hook("POV: you hear this song") == "pov"
     assert tu.guess_format("live acoustic cover", ["singingcover"]) == "cover"
     assert tu.guess_format("", ["beatbox"]) == "beatbox"
+
+
+def test_tiny_accounts_do_not_dominate():
+    # live example: 9 followers, 9,197 views (1021x) vs 204,753 followers, 1.93M views (9.4x)
+    tiny = scoring.viral_potential(views=9197, followers=9, likes=160, comments=22)
+    real = scoring.viral_potential(views=1_934_599, followers=204_753, likes=155_730, comments=229)
+    assert tiny.inputs["views_to_followers"] > 1000  # true ratio is still reported
+    assert real.score > tiny.score
+
+
+def test_actor_no_hook_label_is_not_a_hook():
+    from app.services.apify_client import normalize_reel
+    n = normalize_reel({"type": "reel", "url": "https://www.instagram.com/reel/X1/", "hookPattern": "no caption hook",
+                        "caption": ""})
+    assert n.hook_pattern is None

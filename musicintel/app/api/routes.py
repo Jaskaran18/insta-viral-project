@@ -48,7 +48,7 @@ class EnqueueBody(BaseModel):
     payload: dict[str, Any] = {}
 
 
-ALLOWED_JOBS = {"discovery.run", "competitors.refresh", "profile.sync", "publish.due", "pipeline.after_discovery",
+ALLOWED_JOBS = {"autopilot.tick", "autopilot.preflight", "autopilot.report", "discovery.run", "competitors.refresh", "profile.sync", "publish.due", "pipeline.after_discovery",
                 "pipeline.queue_for_approval", "content.generate", "edit.render"}
 
 
@@ -297,3 +297,57 @@ def creator(username: str, db: Session = Depends(get_db)) -> dict:
     if c is None:
         raise HTTPException(404, "unknown creator")
     return _row(c, ["username", "full_name", "followers", "posts_count", "is_competitor", "is_reference", "is_permanent"])
+
+
+# -- autonomous publishing ------------------------------------------------------
+@router.get("/autopilot")
+def autopilot_status(db: Session = Depends(get_db)) -> dict:
+    from bots.publishing_bot.autopilot import status
+    return status(db)
+
+
+class StopBody(BaseModel):
+    reason: str = "manual emergency stop"
+
+
+@router.post("/autopilot/emergency-stop")
+def autopilot_stop(body: StopBody, db: Session = Depends(get_db)) -> dict:
+    from bots.publishing_bot import safety
+    safety.trip(db, body.reason)
+    return safety.emergency_status(db)
+
+
+@router.post("/autopilot/resume")
+def autopilot_resume(db: Session = Depends(get_db)) -> dict:
+    from bots.publishing_bot import safety
+    return safety.resume(db)
+
+
+@router.post("/autopilot/preflight")
+def autopilot_preflight(db: Session = Depends(get_db)) -> dict:
+    from bots.publishing_bot import preflight
+    run = preflight.run_preflight(db)
+    return {"passed": run.passed, "checks": run.checks}
+
+
+class TestPublishBody(BaseModel):
+    edited_video_id: int
+    video_public_url: str | None = None
+    caption: str | None = None
+    confirm: bool = False
+
+
+@router.post("/autopilot/test-publish")
+def autopilot_test_publish(body: TestPublishBody, db: Session = Depends(get_db)) -> dict:
+    """REAL post to Instagram. Requires confirm=true."""
+    from bots.publishing_bot import preflight
+    from bots.publishing_bot.publisher import PublishError
+    if not body.confirm:
+        raise HTTPException(400, "This publishes a real Reel. Resend with confirm=true.")
+    if not get_settings().graph_enabled:
+        raise HTTPException(400, "Meta credentials are not configured")
+    try:
+        job = preflight.test_publish(db, body.edited_video_id, video_public_url=body.video_public_url, caption=body.caption)
+    except PublishError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"publish_job_id": job.id, "status": job.status, "ig_media_id": job.ig_media_id, "error": job.last_error}

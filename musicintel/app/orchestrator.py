@@ -31,6 +31,7 @@ from bots.content_bot import generator as content_gen  # noqa: F401
 from bots.download_bot import downloader  # noqa: F401
 from bots.editing_bot import engine as editing  # noqa: F401
 from bots.profile_bot import monitor  # noqa: F401
+from bots.publishing_bot import autopilot  # noqa: F401
 from bots.publishing_bot import publisher
 
 log = get_logger("orchestrator")
@@ -114,7 +115,7 @@ class Orchestrator:
 
     def start(self) -> None:
         self.worker.start()
-        if not self.settings.scheduler_enabled:
+        if not (self.settings.scheduler_enabled or self.settings.autonomous_mode):
             log.info("scheduler disabled (SCHEDULER_ENABLED=false); worker running for manual jobs")
             return
         from apscheduler.schedulers.background import BackgroundScheduler
@@ -128,6 +129,11 @@ class Orchestrator:
         if s.graph_enabled:
             sched.add_job(self._enqueue, CronTrigger.from_crontab(s.profile_sync_cron), args=["profile.sync"], id="profile")
             sched.add_job(self._enqueue, IntervalTrigger(seconds=s.publishing_poll_seconds), args=["publish.due"], id="publish")
+        if s.autonomous_mode:
+            h, m = (int(x) for x in s.autonomous_report_time.split(":"))
+            sched.add_job(self._enqueue, IntervalTrigger(seconds=s.autonomous_tick_seconds), args=["autopilot.tick"], id="autopilot")
+            sched.add_job(self._enqueue, CronTrigger(hour=h, minute=m, timezone=s.autonomous_timezone),
+                          args=["autopilot.report"], id="autopilot_report")
         sched.start()
         self.scheduler = sched
         log.info("scheduler started", extra={"jobs": [j.id for j in sched.get_jobs()]})
@@ -140,6 +146,7 @@ class Orchestrator:
     def status(self) -> dict[str, Any]:
         return {"scheduler_enabled": self.settings.scheduler_enabled,
                 "scheduled": [{"id": j.id, "next_run": str(j.next_run_time)} for j in (self.scheduler.get_jobs() if self.scheduler else [])],
+                "autonomous_mode": self.settings.autonomous_mode,
                 "integrations": {"apify": self.settings.apify_enabled, "instagram_graph": self.settings.graph_enabled,
                                  "claude": self.settings.claude_enabled}}
 

@@ -199,6 +199,14 @@ def _username(v: Any) -> str | None:
     return str(v).lstrip("@").strip().lower() or None
 
 
+NO_HOOK_LABELS = {"no caption hook", "none", "unknown", ""}
+
+
+def _actor_hook_pattern(item: dict[str, Any]) -> str | None:
+    val = _first(item, "hookPattern")
+    return None if val is None or str(val).strip().lower() in NO_HOOK_LABELS else str(val)
+
+
 def normalize_reel(item: dict[str, Any], *, source_query: str | None = None) -> NormalizedReel | None:
     """Map one dataset item (any supported actor) to ``NormalizedReel``.
     Returns None for non-Reel rows (digest/audio/status)."""
@@ -237,7 +245,7 @@ def normalize_reel(item: dict[str, Any], *, source_query: str | None = None) -> 
         is_original_audio=_first(item, "isOriginalAudio", "musicInfo.uses_original_audio"),
         video_format=_first(item, "format") if _first(item, "format") not in ("unknown",) else None,
         hook=hook,
-        hook_pattern=_first(item, "hookPattern") or tu.classify_hook(hook),
+        hook_pattern=_actor_hook_pattern(item) or tu.classify_hook(hook),
         posted_at=_to_dt(_first(item, "postedAt", "timestamp", "takenAt")),
         duration_sec=_to_float(_first(item, "durationSec", "videoDuration")),
         views=_to_int(_first(item, "plays", "videoPlayCount", "videoViewCount", "playCount", "views")),

@@ -9,6 +9,9 @@
     python main.py render VIDEO [--audio A] [--lyrics FILE] [--variants ABC]
     python main.py worker             # process queued jobs until empty
     python main.py status             # integration / config status
+    python main.py preflight          # verify credentials, permissions, media access, test publish
+    python main.py test-publish EDITED_VIDEO_ID --confirm   # REAL post, needed once before autopilot
+    python main.py autopilot [status|tick|report|stop|resume]
 """
 from __future__ import annotations
 
@@ -32,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("import-reels"); i.add_argument("file"); i.add_argument("--category"); i.add_argument("--segment")
     r = sub.add_parser("render"); r.add_argument("video"); r.add_argument("--audio"); r.add_argument("--lyrics")
     r.add_argument("--variants", default="ABC"); r.add_argument("--max-duration", type=float, default=30.0)
+    sub.add_parser("preflight")
+    tp = sub.add_parser("test-publish"); tp.add_argument("edited_video_id", type=int); tp.add_argument("--confirm", action="store_true")
+    tp.add_argument("--video-url")
+    ap = sub.add_parser("autopilot"); ap.add_argument("action", choices=["status", "tick", "report", "stop", "resume"])
+    ap.add_argument("--reason", default="CLI emergency stop")
     args = p.parse_args(argv)
 
     settings = get_settings()
@@ -82,6 +90,35 @@ def main(argv: list[str] | None = None) -> int:
             for ev in render_request(sess, EditRequest(input_path=args.video, audio_path=args.audio, lyrics=lyrics,
                                                        variants=list(args.variants), max_duration=args.max_duration)):
                 print(ev.variant, ev.status, ev.output_path or ev.error)
+    elif args.cmd == "preflight":
+        from bots.publishing_bot import preflight
+        with session_scope() as sess:
+            run = preflight.run_preflight(sess)
+            for c in run.checks:
+                print(("PASS " if c["ok"] else "FAIL ") + c["name"].ljust(18) + c["detail"])
+            print("PREFLIGHT", "PASSED" if run.passed else "NOT PASSED")
+    elif args.cmd == "test-publish":
+        if not args.confirm:
+            print("This publishes a REAL Reel. Re-run with --confirm.")
+            return 1
+        from bots.publishing_bot import preflight
+        with session_scope() as sess:
+            job = preflight.test_publish(sess, args.edited_video_id, video_public_url=args.video_url)
+            print(f"publish job {job.id}: {job.status} media={job.ig_media_id} error={job.last_error}")
+    elif args.cmd == "autopilot":
+        from bots.publishing_bot import autopilot, safety
+        with session_scope() as sess:
+            if args.action == "status":
+                print(json.dumps(autopilot.status(sess), indent=2, default=str))
+            elif args.action == "tick":
+                print(json.dumps(autopilot.tick(sess), indent=2, default=str))
+            elif args.action == "report":
+                print(autopilot.daily_report(sess))
+            elif args.action == "stop":
+                safety.trip(sess, args.reason)
+                print(safety.emergency_status(sess))
+            else:
+                print(safety.resume(sess))
     elif args.cmd == "worker":
         from app.core.jobs import drain, recover_stale_jobs
         recover_stale_jobs()

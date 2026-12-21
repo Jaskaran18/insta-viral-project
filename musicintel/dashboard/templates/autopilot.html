@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Autopilot <span class="muted">{{ st.daily_reels }} Reels/day · {{ st.timezone }} · slots {{ st.slot_times|join(', ') }}</span></h1>
+
+<div class="grid">
+  <div class="card"><h3>Mode</h3>
+    AUTONOMOUS_MODE: <b class="{{ 'pill-ok' if st.autonomous_mode else 'pill-warn' }}">{{ 'ON' if st.autonomous_mode else 'OFF' }}</b><br>
+    Publishing gate: <b class="{{ 'pill-ok' if st.gate.ready else 'pill-bad' }}">{{ 'OPEN' if st.gate.ready else 'CLOSED' }}</b>
+    {% for b in st.gate.blockers %}<div class="small muted">• {{ b }}</div>{% endfor %}
+  </div>
+  <div class="card"><h3>Emergency stop</h3>
+    {% if st.emergency.stopped %}<b class="pill-bad">ACTIVE — all publishing halted</b>{% for r in st.emergency.reasons %}<div class="small">• {{ r }}</div>{% endfor %}
+      <button class="secondary" style="margin-top:8px" onclick="act('POST','/api/autopilot/resume')">Clear dashboard stop</button>
+      <div class="small muted">Env var and kill file must be removed by hand.</div>
+    {% else %}<span class="pill-ok">off</span>
+      <div><button style="margin-top:8px;background:var(--bad)" onclick="if(confirm('Halt ALL publishing now?'))act('POST','/api/autopilot/emergency-stop',{reason:'dashboard emergency stop'})">EMERGENCY STOP</button></div>
+    {% endif %}
+    <div class="small muted" style="margin-top:6px">Also: create file <code>{{ st.kill_file }}</code> or set AUTONOMOUS_EMERGENCY_STOP=true</div>
+  </div>
+  <div class="card"><h3>Authentication monitor</h3>
+    {% if st.auth %}<b class="{{ 'pill-ok' if st.auth.passed else 'pill-bad' }}">{{ 'OK' if st.auth.passed else 'FAILING' }}</b> <span class="small muted">{{ st.auth.at }}</span>
+      {% for c in st.auth.checks %}<div class="small">{{ '✓' if c.ok else '✗' }} {{ c.name }} — {{ c.detail }}</div>{% endfor %}
+    {% else %}<span class="muted">not checked yet</span>{% endif %}
+  </div>
+</div>
+
+<h2>Pre-live verification</h2>
+<div class="card">
+  <button onclick="act('POST','/api/autopilot/preflight')">Run preflight</button>
+  {% if st.preflight %}
+    <span class="{{ 'pill-ok' if st.preflight.passed else 'pill-bad' }}" style="margin-left:10px"><b>{{ 'PASSED' if st.preflight.passed else 'NOT PASSED' }}</b></span> <span class="small muted">{{ st.preflight.at }}{% if st.preflight.token_expires_at %} · token expires {{ st.preflight.token_expires_at[:10] }}{% endif %}</span>
+    <table style="margin-top:8px">{% for c in st.preflight.checks %}<tr><td>{{ '✅' if c.ok else '❌' }}</td><td>{{ c.name }}</td><td class="small">{{ c.detail }}</td></tr>{% endfor %}</table>
+  {% else %}<span class="muted" style="margin-left:10px">never run</span>{% endif %}
+</div>
+
+<h2>Test publish <span class="muted">(real post — needed once before autopilot can run)</span></h2>
+<div class="card row">
+  <select id="tpe">{% for e in edits %}<option value="{{ e.id }}">#{{ e.id }} variant {{ e.variant }} · {{ e.output_path }}</option>{% else %}<option value="">render a video in Studio first</option>{% endfor %}</select>
+  <button onclick="if(confirm('This publishes a REAL Reel to Instagram. Continue?'))act('POST','/api/autopilot/test-publish',{edited_video_id:Number(document.getElementById('tpe').value),confirm:true})">Publish test Reel</button>
+</div>
+
+<h2>Today's slots</h2>
+<div class="row" style="margin-bottom:8px"><button class="secondary" onclick="runJob('autopilot.tick')">Run tick now</button><button class="secondary" onclick="runJob('autopilot.report')">Write today's report</button></div>
+<table><tr><th>#</th><th>Time (UTC)</th><th>Status</th><th>Variant</th><th>Segment</th><th>Publish job</th><th>Note</th></tr>
+{% for s in st.today %}<tr><td>{{ s.index + 1 }}</td><td>{{ s.scheduled_at[11:16] }}</td><td>{{ s.status }}</td><td>{{ s.variant or '—' }}</td><td>{{ s.segment or '—' }}</td><td>{{ s.publish_job_id or '—' }}</td><td class="small">{{ s.error or '' }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No slots planned today (autopilot off or not ticked yet).</td></tr>{% endfor %}</table>
+{% endblock %}
