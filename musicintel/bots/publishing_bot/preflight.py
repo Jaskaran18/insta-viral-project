@@ -61,12 +61,27 @@ def _auth_checks(client: InstagramGraphClient) -> tuple[list[dict[str, Any]], da
                              detail + (" — renew now (expires in < 3 days)" if soon else "")))
     except GraphError as exc:
         checks.append(_check("token_valid", False, f"debug_token failed: {exc}"))
-    try:
-        perms = client.get_permissions()
-        missing = [p for p in REQUIRED_PERMISSIONS if perms.get(p) != "granted"]
-        checks.append(_check("permissions", not missing, "all granted" if not missing else f"missing: {', '.join(missing)}"))
-    except GraphError as exc:
-        checks.append(_check("permissions", False, f"cannot read permissions: {exc}"))
+    if getattr(client, "instagram_login", False):
+        # graph.instagram.com has no /me/permissions: prove each scope with a harmless read
+        probes = [("instagram_business_basic", client.get_profile),
+                  ("instagram_business_content_publish", client.publishing_limit),
+                  ("instagram_business_manage_insights", lambda: client._call(
+                      "GET", f"/{client.ig_user_id}/insights", {"metric": "reach", "period": "day", "metric_type": "total_value"}))]
+        missing = []
+        for scope, probe in probes:
+            try:
+                probe()
+            except GraphError as exc:
+                missing.append(scope if exc.status in (400, 403) or exc.code in (10, 200) else f"{scope} ({exc})")
+        checks.append(_check("permissions", not missing, "all scopes usable" if not missing else f"missing: {', '.join(missing)}"))
+    else:
+        try:
+            perms = client.get_permissions()
+            missing = [p for p in REQUIRED_PERMISSIONS if perms.get(p) != "granted"]
+            checks.append(_check("permissions", not missing,
+                                 "all granted" if not missing else f"missing: {', '.join(missing)}"))
+        except GraphError as exc:
+            checks.append(_check("permissions", False, f"cannot read permissions: {exc}"))
     try:
         prof = client.get_profile()
         expected = (s.page_username or "").lower()

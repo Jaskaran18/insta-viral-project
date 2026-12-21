@@ -253,3 +253,35 @@ def test_autopilot_api_and_page(settings_override):
         assert not c.post("/api/autopilot/resume").json()["stopped"]
         assert c.post("/api/autopilot/test-publish", json={"edited_video_id": 1}).status_code == 400
         assert c.get("/autopilot").status_code == 200
+
+
+def fake_ig_login(state):
+    def handler(req: httpx.Request):
+        assert req.url.host == "graph.instagram.com"
+        path = req.url.path.split("/v21.0")[-1]
+        if path == "/me" and "user_id" in req.url.params.get("fields", ""):
+            if "account_type" in req.url.params.get("fields", ""):
+                return httpx.Response(200, json={"user_id": "1789", "username": "pb.status18", "followers_count": 5})
+            return httpx.Response(200, json={"user_id": "1789", "username": "pb.status18"})
+        if path == "/me/content_publishing_limit":
+            return httpx.Response(200, json={"data": [{"quota_usage": 0, "config": {"quota_total": 100}}]})
+        if path == "/me/insights":
+            if state.get("no_insights"):
+                return httpx.Response(403, json={"error": {"message": "missing permission", "code": 10}})
+            return httpx.Response(200, json={"data": []})
+        return httpx.Response(404, json={"error": {"message": "unknown", "code": 803}})
+    return httpx.MockTransport(handler)
+
+
+def test_instagram_login_mode(session, settings_override):
+    s = settings_override(META_LOGIN_TYPE="instagram", META_ACCESS_TOKEN="proxy-injected",
+                          INSTAGRAM_BUSINESS_ACCOUNT_ID="", PAGE_USERNAME="pb.status18")
+    assert s.graph_enabled and s.graph_host == "graph.instagram.com"
+    c = InstagramGraphClient(transport=fake_ig_login({}), limiter=RateLimiter(1000, 1), sleep=0)
+    assert c.ig_user_id == "me"
+    assert c.discover_instagram_accounts() == [{"page": None, "ig_user_id": "1789", "username": "pb.status18"}]
+    checks, _ = preflight._auth_checks(c)
+    assert all(ch["ok"] for ch in checks), checks
+    c2 = InstagramGraphClient(transport=fake_ig_login({"no_insights": True}), limiter=RateLimiter(1000, 1), sleep=0)
+    perm = next(ch for ch in preflight._auth_checks(c2)[0] if ch["name"] == "permissions")
+    assert not perm["ok"] and "instagram_business_manage_insights" in perm["detail"]
